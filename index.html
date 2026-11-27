@@ -63,7 +63,9 @@ function boot(){
 if(PASS&&localStorage.getItem("mjp")!==PASS){var pv0=prompt("合言葉を入力してください");if(pv0!==PASS){app.textContent="合言葉が違います。再読み込みしてください。";return}localStorage.setItem("mjp",pv0)}
 var DEF={players:[],games:[],sess:{},rules:[],settings:{start:25000,ret:30000,uma:[20,10,-10,-20],rate:0,chipRate:0,gr:1,round:"gosha",yomi:"",gsl:"normal",tb:10,ykp:10,ba:500,seatNotes:["エアコンの下","","",""],ft:{ym:true,hall:true,show:true,hl:true,titles:true,graph:true,rel:true,mvp:true,se:true,yk:true,memo:true,gsay:true,tb:true,loc:true,fee:true,rules:true,cb:true,pers:true,smx:true}},meta:{lastBackup:null}};
 var cl=o=>JSON.parse(JSON.stringify(o));
-var S=cl(DEF),ui={tab:"input",sub:"hall",ptype:"all",pval:"",seat:"",sk:"pt",sd:-1,edit:null,dr:null,undo:null,exp:null,sid:null,busy:false,annText:"",annSid:null,me:null,msearch:"",say:"",rf:null,pp:null};
+var VIEW=typeof location!="undefined"&&/[?&]view(=|&|$)/.test(location.search);
+var S=cl(DEF),ui={tab:"input",sub:"hall",ptype:"all",pval:"",seat:"",sk:"pt",sd:-1,edit:null,dr:null,undo:null,exp:null,sid:null,busy:false,annText:"",annSid:null,me:null,msearch:"",say:"",rf:null,pp:null,dtl:false};
+if(VIEW)ui.tab="settle";
 var local=FB.apiKey.indexOf("YOUR")==0,ref=null,dirty=0;
 var oldIOS=(()=>{var m=/(iPad|iPhone).*OS (\d+)_/.exec(navigator.userAgent);return !!m&&+m[2]<13})();
 var q=s=>app.querySelector(s);
@@ -101,7 +103,7 @@ function speak(text){try{var s=window.speechSynthesis;if(!s)return;s.cancel();va
 function fixSid(){var pv=null;S.games.slice().sort(cmpA).forEach(g=>{if(!g.sid)g.sid=(pv&&ts(g.date,g.time)-ts(pv.date,pv.time)<GAP)?pv.sid:"s"+g.id;pv=g})}
 function merge(d){var ds=d.settings||{};S=Object.assign(cl(DEF),d,{settings:Object.assign(cl(DEF.settings),ds,{ft:Object.assign({},DEF.settings.ft,ds.ft||{})}),meta:Object.assign({},DEF.meta,d.meta||{}),sess:d.sess||{}});fixSid()}
 function keep(){try{if(ui.dr&&!ui.edit)localStorage.setItem("mjd",JSON.stringify(ui.dr))}catch(e){}}
-async function save(nr){if(!nr)render();var j=cl(S);dirty++;
+async function save(nr){if(VIEW)return;if(!nr)render();var j=cl(S);dirty++;
  try{if(local)localStorage.setItem("mj",JSON.stringify(j));else await ref.set(j)}catch(e){alert("保存に失敗しました: "+e.message)}
  dirty--}
 
@@ -230,8 +232,8 @@ function vHist(){
     return`<div class="pl"><span>${x.rank}位 <span class="wd">${WN[z.i]}</span> ${esc(nm(x.p))}${x.loc?` <span class="sub">席${x.loc}</span>`:""}${x.yk?' <span class="wd" style="background:var(--neg)">鳥</span>':""}${x.cb?` <span class="wd" style="background:#b36b00;width:auto;padding:0 6px">チョンボ${x.cb>1?"×"+x.cb:""}</span>`:""} <span class="sub">${x.s}</span></span><span>${f(tot(x))} pt${dt?` <span class="sub">(順位${sg(x.pt)}${dt})</span>`:""}</span></div>`}).join("")
    +(g.tb&&g.tb.length?g.tb.map(z=>`<div class="sub">とばし：${esc(nm(z.f))} → ${esc(nm(z.t))}</div>`).join(""):"")
    +((ft.ym||ft.hall)&&g.ym?g.ym.map(y=>`<div class="warn">役満　${esc(nm(y.w))}　${esc(y.k)}（${y.t}${y.f?"・放銃 "+esc(nm(y.f)):""}）</div>`).join(""):"")
-   +(ft.memo?(ui.me==g.id?`<textarea data-me="1" rows="3" style="width:100%">${esc(g.memo||"")}</textarea><button class="btn" data-a="msave" data-k="${g.id}">メモを保存</button><button class="btn s" data-a="mcancel">やめる</button>`:(g.memo?`<div class="warn" style="white-space:pre-wrap">メモ：${esc(g.memo)}</div>`:"")+`<button class="btn s" data-a="memo" data-k="${g.id}">メモ</button>`):"")+`<button class="btn s" data-a="edit" data-k="${g.id}">編集</button><button class="btn d" data-a="del" data-k="${g.id}">削除</button>`
-   +(gi>0?`<button class="btn s" data-a="split" data-k="${g.id}">ここから新しい会</button>`:(si>0?`<button class="btn s" data-a="mergeS" data-k="${g.id}">前の会にまとめる</button>`:""))+`</div>`});
+   +(ft.memo?(ui.me==g.id&&!VIEW?`<textarea data-me="1" rows="3" style="width:100%">${esc(g.memo||"")}</textarea><button class="btn" data-a="msave" data-k="${g.id}">メモを保存</button><button class="btn s" data-a="mcancel">やめる</button>`:(g.memo?`<div class="warn" style="white-space:pre-wrap">メモ：${esc(g.memo)}</div>`:"")+(VIEW?"":`<button class="btn s" data-a="memo" data-k="${g.id}">メモ</button>`)):"")+(VIEW?"":`<button class="btn s" data-a="edit" data-k="${g.id}">編集</button><button class="btn d" data-a="del" data-k="${g.id}">削除</button>`)
+   +(VIEW?"":gi>0?`<button class="btn s" data-a="split" data-k="${g.id}">ここから新しい会</button>`:(si>0?`<button class="btn s" data-a="mergeS" data-k="${g.id}">前の会にまとめる</button>`:""))+`</div>`});
   h+="</div>"});
  return h}
 
@@ -292,16 +294,24 @@ function seatMx(gs){
   return`<tr><td>${esc(nm(id))}</td>${r.map((z,i)=>z.n?`<td class="${i==best?"hl":""}">${(z.rk/z.n).toFixed(2)} <span class="sub">${f(z.v)}（${z.n}）</span></td>`:"<td>－</td>").join("")}</tr>`}).join("")}</table></div>`}
 function vSettle(){
  var ss=sessions();if(!ss.length)return'<div class="card">まだ記録がありません。</div>';
- var s=ss.find(x=>x.sid==ui.sid)||ss[0],st=S.settings,ft=st.ft;ui.sid=s.sid;var r=settle(s),tot0=0,fee=0,tc=0;
+ var s=ss.find(x=>x.sid==ui.sid)||ss[0],st=S.settings,ft=st.ft;ui.sid=s.sid;var r=settle(s),gd=st.rate>0||st.chipRate>0,tot0=0,fee=0,tc=0;
+ r.rows.forEach(o=>{tot0+=o.tg;fee+=o.fee;tc+=o.tc});
  var h=`<div class="card"><label class="sub">会<select data-g="sid">${ss.map(x=>`<option value="${x.sid}"${x.sid==s.sid?" selected":""}>${lbl(x)}（${x.gs.length}戦）</option>`).join("")}</select></label>`;
- if(!st.rate&&!st.chipRate)h+='<p class="warn">設定タブで「1pt＝何G」「チップ1枚＝何G」を入れると、ゴールドが計算されます。</p>';
- h+='<p class="sub">チップは会の終わりに枚数を入れます。1人を除いて入れると、残り1人は合計0になるよう自動で入ります。</p><div class="tw"><table><tr><th>名前</th><th>半荘</th>'+(ft.fee?"<th>トップ回数</th><th>場代</th>":"")+'<th>順位pt</th>'+(ft.tb?"<th>とばし</th>":"")+(ft.yk?"<th>焼き鳥</th>":"")+(ft.cb?"<th>チョンボ</th>":"")+'<th>合計pt</th><th>ポイント分</th><th>チップ枚数</th><th>チップ分</th><th>合計</th></tr>';
- r.rows.forEach(o=>{tot0+=o.tg;fee+=o.fee;tc+=o.tc;var id=o.id,dis=o.au?" disabled":"";
-  h+=`<tr><td>${esc(nm(id))}</td><td>${o.n}</td>${ft.fee?`<td>${o.tc}回</td><td>${gp(o.fee)}</td>`:""}<td>${f(o.pt)}</td>${ft.tb?`<td>${f(o.tp)} <span class="sub">飛${o.tf}・被${o.tt}</span></td>`:""}${ft.yk?`<td>${f(o.yp)} <span class="sub">${o.yk}回</span></td>`:""}${ft.cb?`<td>${o.cb}回</td>`:""}<td><b>${f(o.tot)}</b></td><td>${fg(o.pg)}</td><td><div class="cc"><button class="b" data-a="cadj" data-id="${id}" data-d="-1"${dis}>−1</button><input type="number" data-c="${id}" placeholder="0" value="${o.c==null?"":o.c}"${o.au?' readonly class="auto"':""}><button class="b" data-a="cadj" data-id="${id}" data-d="1"${dis}>+1</button><button class="b" data-a="cclr" data-id="${id}"${dis}>消</button></div></td><td>${fg(o.cg)}</td><td><b>${fg(o.tg)}</b></td></tr>`});
- h+=`<tr><td>合計</td><td></td>${ft.fee?`<td>${tc}回</td><td>${gp(fee)}</td>`:""}<td></td>${ft.tb?"<td></td>":""}${ft.yk?"<td></td>":""}${ft.cb?"<td></td>":""}<td></td><td></td><td>${r.full?f(r.sum):""}</td><td></td><td>${fg(tot0)}</td></tr></table></div>`;
- if(ft.fee)h+=`<p class="sub">場代＝トップ回数×${st.ba}G（合計には入れていません）。トップ回数は素点の順位だけで数えます。</p>`;
+ if(!VIEW&&!gd)h+='<p class="warn">設定タブで「1pt＝何G」「チップ1枚＝何G」を入れると、ゴールドが計算されます。</p>';
+ h+='<h3 style="margin:12px 0 4px">結果</h3>';
+ r.rows.forEach((o,i)=>{h+=`<div class="pl" style="padding:10px 0;border-top:1px solid var(--line)"><div><span class="wd">${i+1}</span> <b style="font-size:20px">${esc(nm(o.id))}</b><div class="sub">${gd?`ポイント分 ${fg(o.pg)}　チップ分 ${fg(o.cg)}`:`順位pt ${f(o.pt)}`}${ft.fee?`　トップ${o.tc}回・場代 ${gp(o.fee)}`:""}</div></div><div style="font-size:28px;font-weight:700;white-space:nowrap">${gd?fg(o.tg):f(o.tot)+" pt"}</div></div>`});
+ h+=`<div class="pl sub" style="padding-top:8px;border-top:1px solid var(--line)"><span>全員の合計${ft.fee?`　／　場代の合計 ${gp(fee)}（トップ${tc}回×${st.ba}G）`:""}</span><span>${gd?fg(tot0):""}</span></div>`;
+ if(ft.fee)h+='<p class="sub" style="margin:4px 0 0">場代は、合計Gには入れていません。トップ回数は素点の順位だけで数えます。</p>';
+ h+='<h3 style="margin:16px 0 4px">チップ入力</h3>'+(VIEW?"":'<p class="sub">会の終わりに枚数を入れます。1人を除いて入れると、残り1人は合計0になるよう自動で入ります。</p>');
+ r.rows.forEach(o=>{var id=o.id,dis=o.au?" disabled":"";
+  h+=`<div class="pl" style="padding:6px 0;border-top:1px solid var(--line)"><span>${esc(nm(id))}</span>`+(VIEW?`<b>${o.c==null?"－":o.c+"枚"}</b>`:`<div class="cc"><button class="b" data-a="cadj" data-id="${id}" data-d="-1"${dis}>−1</button><input type="number" data-c="${id}" placeholder="0" value="${o.c==null?"":o.c}"${o.au?' readonly class="auto"':""}><button class="b" data-a="cadj" data-id="${id}" data-d="1"${dis}>+1</button><button class="b" data-a="cclr" data-id="${id}"${dis}>消</button></div>`)+`</div>`});
  if(r.full&&r.sum!=0)h+=`<p class="warn">チップの合計が${r.sum}枚です（本来0）</p>`;
- if(st.gr>1&&(st.rate||st.chipRate))h+=`<p class="sub">金額は${st.gr}G単位に丸めているため、合計が0にならないことがあります。</p>`;
+ h+=`<div style="margin-top:12px"><button class="btn s" data-a="dtl">${ui.dtl?"内訳を閉じる":"内訳を見る"}</button></div>`;
+ if(ui.dtl){
+  h+='<div class="tw"><table><tr><th>名前</th><th>半荘</th>'+(ft.fee?"<th>トップ回数</th><th>場代</th>":"")+'<th>順位pt</th>'+(ft.tb?"<th>とばし</th>":"")+(ft.yk?"<th>焼き鳥</th>":"")+(ft.cb?"<th>チョンボ</th>":"")+'<th>合計pt</th><th>ポイント分</th><th>チップ枚数</th><th>チップ分</th><th>合計</th></tr>';
+  r.rows.forEach(o=>{h+=`<tr><td>${esc(nm(o.id))}</td><td>${o.n}</td>${ft.fee?`<td>${o.tc}回</td><td>${gp(o.fee)}</td>`:""}<td>${f(o.pt)}</td>${ft.tb?`<td>${f(o.tp)} <span class="sub">飛${o.tf}・被${o.tt}</span></td>`:""}${ft.yk?`<td>${f(o.yp)} <span class="sub">${o.yk}回</span></td>`:""}${ft.cb?`<td>${o.cb}回</td>`:""}<td><b>${f(o.tot)}</b></td><td>${fg(o.pg)}</td><td>${o.c==null?"－":f(o.c)}</td><td>${fg(o.cg)}</td><td><b>${fg(o.tg)}</b></td></tr>`});
+  h+=`<tr><td>合計</td><td></td>${ft.fee?`<td>${tc}回</td><td>${gp(fee)}</td>`:""}<td></td>${ft.tb?"<td></td>":""}${ft.yk?"<td></td>":""}${ft.cb?"<td></td>":""}<td></td><td></td><td>${r.full?f(r.sum):""}</td><td></td><td>${fg(tot0)}</td></tr></table></div>`;
+  if(st.gr>1&&(st.rate||st.chipRate))h+=`<p class="sub">金額は${st.gr}G単位に丸めているため、合計が0にならないことがあります。</p>`}
  h+="</div>";
  if(ft.loc){var lm=[0,1,2,3].map(()=>({n:0,rk:0,t:0,v:0}));s.gs.forEach(g=>g.ps.forEach(x=>{if(x.loc){var z=lm[x.loc-1];z.n++;z.rk+=x.rank;z.v+=tot(x);if(x.rank==1)z.t++}}));
   if(lm.some(z=>z.n))h+=`<div class="card"><h3>この会の席の場所別成績</h3><div class="tw"><table><tr><th>席</th><th>回数</th><th>平均順位</th><th>トップ回数</th><th>合計pt</th></tr>${lm.map((z,i)=>`<tr><td>${esc(seatLbl(i))}</td><td>${z.n}</td><td>${z.n?(z.rk/z.n).toFixed(2):"-"}</td><td>${z.t}</td><td>${z.n?f(z.v):"-"}</td></tr>`).join("")}</table></div></div>`}
@@ -416,16 +426,16 @@ function vMore(){
 
 function vRules(){
  var R=(S.rules||[]).slice(),h="",cmp=(a,b)=>b.date.localeCompare(a.date)||(b.id>a.id?1:-1);
- if(ui.rf){var f0=ui.rf;h+=`<div class="card"><h3>${f0.id?"ルールを編集":"新しいルール"}</h3><label class="sub">決めた日<input type="date" data-rf="date" value="${f0.date}"></label><label class="sub">タイトル<input type="text" data-rf="title" value="${esc(f0.title)}" placeholder="例：役満の祝儀"></label><label class="sub">内容<textarea data-rf="body" rows="5" style="width:100%" placeholder="どんなルールか、決まった経緯など">${esc(f0.body)}</textarea></label><button class="btn" data-a="rsave">保存</button><button class="btn s" data-a="rcancel">やめる</button></div>`}
- else h+='<div class="card"><button class="btn big" data-a="radd" style="margin:0">＋新しいルールを追加</button></div>';
+ if(ui.rf&&!VIEW){var f0=ui.rf;h+=`<div class="card"><h3>${f0.id?"ルールを編集":"新しいルール"}</h3><label class="sub">決めた日<input type="date" data-rf="date" value="${f0.date}"></label><label class="sub">タイトル<input type="text" data-rf="title" value="${esc(f0.title)}" placeholder="例：役満の祝儀"></label><label class="sub">内容<textarea data-rf="body" rows="5" style="width:100%" placeholder="どんなルールか、決まった経緯など">${esc(f0.body)}</textarea></label><button class="btn" data-a="rsave">保存</button><button class="btn s" data-a="rcancel">やめる</button></div>`}
+ else if(!VIEW)h+='<div class="card"><button class="btn big" data-a="radd" style="margin:0">＋新しいルールを追加</button></div>';
  var act=R.filter(r=>r.active!==false).sort(cmp),old=R.filter(r=>r.active===false).sort(cmp);
- var card=r=>`<div class="card" style="${r.active===false?"opacity:.65":""}"><div class="pl"><div class="dh">${esc(r.title||"(無題)")}</div><span class="sub">${r.date}${r.active===false?"　廃止":""}</span></div><div style="white-space:pre-wrap;margin:6px 0">${esc(r.body||"")}</div><button class="btn s" data-a="redit" data-k="${r.id}">編集</button><button class="btn s" data-a="rtog" data-k="${r.id}">${r.active===false?"有効に戻す":"廃止にする"}</button><button class="btn d" data-a="rdel" data-k="${r.id}">削除</button></div>`;
+ var card=r=>`<div class="card" style="${r.active===false?"opacity:.65":""}"><div class="pl"><div class="dh">${esc(r.title||"(無題)")}</div><span class="sub">${r.date}${r.active===false?"　廃止":""}</span></div><div style="white-space:pre-wrap;margin:6px 0">${esc(r.body||"")}</div>${VIEW?"":`<button class="btn s" data-a="redit" data-k="${r.id}">編集</button><button class="btn s" data-a="rtog" data-k="${r.id}">${r.active===false?"有効に戻す":"廃止にする"}</button><button class="btn d" data-a="rdel" data-k="${r.id}">削除</button>`}</div>`;
  h+=act.length?`<h3 style="margin:14px 2px 0">有効なルール</h3>`+act.map(card).join(""):'<div class="card sub">まだルールがありません。レアケースで決めたルールを、ここに残せます。</div>';
  if(old.length)h+=`<h3 style="margin:14px 2px 0">廃止したルール</h3>`+old.map(card).join("");
  return h}
 function vMem(){
- return`<div class="card"><h3>メンバー</h3>${plist().map(p=>`<div class="pl" style="padding:6px 0"><span>${esc(p.name)} <span class="sub">${p.reg?"レギュラー":"控え"}</span></span><span><button class="btn s" data-a="ren" data-k="${p.id}">名前変更</button><button class="btn s" data-a="reg" data-k="${p.id}">${p.reg?"控えにする":"レギュラーにする"}</button></span></div>`).join("")||'<p class="sub">まだ登録がありません</p>'}
- <div class="g" style="grid-template-columns:1fr auto;margin-top:8px"><input id="np" placeholder="新しいメンバー名"><button class="btn" data-a="addp">追加</button></div></div>`}
+ return`<div class="card"><h3>メンバー</h3>${plist().map(p=>`<div class="pl" style="padding:6px 0"><span>${esc(p.name)} <span class="sub">${p.reg?"レギュラー":"控え"}</span></span><span>${VIEW?"":`<button class="btn s" data-a="ren" data-k="${p.id}">名前変更</button><button class="btn s" data-a="reg" data-k="${p.id}">${p.reg?"控えにする":"レギュラーにする"}</button>`}</span></div>`).join("")||'<p class="sub">まだ登録がありません</p>'}
+ ${VIEW?"":`<div class="g" style="grid-template-columns:1fr auto;margin-top:8px"><input id="np" placeholder="新しいメンバー名"><button class="btn" data-a="addp">追加</button></div>`}</div>`}
 var capC={n:-1,v:0};
 function capPct(){if(S.games.length<1000)return 0;if(capC.n!=S.games.length){capC.n=S.games.length;capC.v=new Blob([JSON.stringify(S)]).size/1048576*100}return capC.v}
 function capHTML(){
@@ -448,12 +458,13 @@ function vSet(){
 
 function render(){
  var ft=S.settings.ft,more=ft.hall||ft.titles||ft.graph||ft.rel||ft.memo||ft.pers;
- if(ui.tab=="more"&&!more)ui.tab="input";if(ui.tab=="rules"&&!ft.rules)ui.tab="input";
- var tabs=[["input","入力"],["hist","履歴"],["settle","精算"],["stat","集計"]].concat(more?[["more","ほか"]]:[],ft.rules?[["rules","追加ルール"]]:[],[["mem","メンバー"],["set","設定"]]);
+ if(ui.tab=="more"&&!more)ui.tab="input";if(VIEW&&(ui.tab=="input"||ui.tab=="set"))ui.tab="settle";if(ui.tab=="rules"&&!ft.rules)ui.tab="input";
+ var tabs=(VIEW?[["settle","精算"],["hist","履歴"],["stat","集計"]]:[["input","入力"],["hist","履歴"],["settle","精算"],["stat","集計"]]).concat(more?[["more","ほか"]]:[],ft.rules?[["rules","追加ルール"]]:[],VIEW?[["mem","メンバー"]]:[["mem","メンバー"],["set","設定"]]);
  var h='<nav>'+tabs.map(t=>`<button data-a="tab" data-k="${t[0]}" class="${ui.tab==t[0]?"on":""}">${t[1]}</button>`).join("")+'</nav>';
  var days=S.meta.lastBackup?(Date.now()-new Date(S.meta.lastBackup))/864e5:999;
- if(days>30)h+=`<p class="warn">${S.meta.lastBackup?"最終バックアップから"+Math.floor(days)+"日経過":"まだバックアップしていません"}。設定タブから書き出してください。</p>`;
- var cp=capPct();if(cp>=80)h+=`<p class="warn">データ容量が${cp.toFixed(0)}%に達しています。設定タブで確認し、バックアップを取ってください。</p>`;
+ if(VIEW)h+='<p class="warn" style="text-align:center">閲覧専用モードです（入力や変更はできません）</p>';
+ if(!VIEW&&days>30)h+=`<p class="warn">${S.meta.lastBackup?"最終バックアップから"+Math.floor(days)+"日経過":"まだバックアップしていません"}。設定タブから書き出してください。</p>`;
+ var cp=VIEW?0:capPct();if(cp>=80)h+=`<p class="warn">データ容量が${cp.toFixed(0)}%に達しています。設定タブで確認し、バックアップを取ってください。</p>`;
  if(local)h+='<p class="warn">Firebase未設定のため、この端末内のみに保存しています。</p>';
  app.innerHTML=h+({input:vInput,hist:vHist,settle:vSettle,stat:vStat,more:vMore,rules:vRules,mem:vMem,set:vSet})[ui.tab]();keep()}
 
@@ -467,11 +478,11 @@ var so=sid=>S.sess[sid]||(S.sess[sid]={chips:{}});
 function cleanSess(){var ok={};S.games.forEach(g=>{ok[g.sid]=1});Object.keys(S.sess).forEach(k=>{if(!ok[k])delete S.sess[k]})}
 
 /* ---- イベント ---- */
-app.addEventListener("input",e=>{var ed=e.target.dataset;if(ed.rf!==undefined&&ui.rf){ui.rf[ed.rf]=e.target.value;return}if(ed.sn!==undefined){S.settings.seatNotes[+ed.sn]=e.target.value;return}if(e.target.dataset.ms!==undefined){ui.msearch=e.target.value;var ml=document.getElementById("ml");if(ml)ml.innerHTML=memoList();return}var k=e.target.dataset.f;if(!k)return;var d=draft(),v=e.target.value;
+app.addEventListener("input",e=>{var ed=e.target.dataset;if(VIEW&&ed.ms===undefined)return;if(ed.rf!==undefined&&ui.rf){ui.rf[ed.rf]=e.target.value;return}if(ed.sn!==undefined){S.settings.seatNotes[+ed.sn]=e.target.value;return}if(e.target.dataset.ms!==undefined){ui.msearch=e.target.value;var ml=document.getElementById("ml");if(ml)ml.innerHTML=memoList();return}var k=e.target.dataset.f;if(!k)return;var d=draft(),v=e.target.value;
  if(k=="date"||k=="time"||k=="memo")d[k]=v;
  else{var r=d.rows[+k[1]];if(k[0]=="p")r.p=v;else{r.s=v;r.au=false;bal()}}
  sync()});
-app.addEventListener("change",e=>{var t=e.target,d=t.dataset;
+app.addEventListener("change",e=>{var t=e.target,d=t.dataset;if(VIEW&&d.g===undefined)return;
  if(d.sn!==undefined){save(true);return}
  if(d.tb!==undefined){draft().rows[+d.tb].tb=t.value===""?"":+t.value;sync();return}
  if(d.s){var k=d.s;if(k[0]=="u"&&k.length==2)S.settings.uma[+k[1]]=+t.value;else S.settings[k]=k=="round"||k=="gsl"?t.value:+t.value;save()}
@@ -482,7 +493,7 @@ app.addEventListener("change",e=>{var t=e.target,d=t.dataset;
   if(fk=="w")y.w=+t.value;else if(fk=="f")y.f=t.value===""?"":+t.value;else{y[fk]=t.value;if(fk=="t"&&t.value=="ツモ")y.f=""}render()}
  if(d.c!==undefined){var ch=so(ui.sid).chips;if(t.value==="")delete ch[d.c];else ch[d.c]=t.value;save()}
  if(d.imp&&t.files[0])doImport(t.files[0])});
-app.addEventListener("click",async e=>{var b=e.target.closest("[data-a]");if(!b||b.disabled)return;var a=b.dataset.a,k=b.dataset.k,i=+b.dataset.i;
+app.addEventListener("click",async e=>{var b=e.target.closest("[data-a]");if(!b||b.disabled)return;var a=b.dataset.a,k=b.dataset.k,i=+b.dataset.i;if(VIEW&&["tab","sub","sort","tosettle","ann","annstop","dtl"].indexOf(a)<0)return;
  if(a=="tab"){ui.tab=k;ui.undo=null;render()}
  else if(a=="sub"){ui.sub=k;render()}
  else if(a=="adj"){var r=draft().rows[i];if(r.au)return;var base=r.s===""?S.settings.start/100:+r.s;r.s=String(base+ +b.dataset.d);bal();sync()}
@@ -544,6 +555,7 @@ app.addEventListener("click",async e=>{var b=e.target.closest("[data-a]");if(!b|
   if(ix2>0&&confirm("この会を前の会にまとめますか？（チップ枚数は合算されます）")){var pid=asc[ix2-1].sid,pc2=so(pid).chips,cc=(S.sess[g4.sid]||{}).chips||{};
    Object.keys(cc).forEach(id=>{pc2[id]=String((+pc2[id]||0)+ +cc[id])});S.games.forEach(x=>{if(x.sid==g4.sid)x.sid=pid});cleanSess();await save()}}
  else if(a=="tosettle"){ui.sid=k;ui.tab="settle";render()}
+ else if(a=="dtl"){ui.dtl=!ui.dtl;render()}
  else if(a=="ann"){var s0=sessions().find(x=>x.sid==k);if(!s0)return;var txt=announce(s0);ui.annSid=k;ui.annText=txt;var el=document.getElementById("annT");if(el)el.textContent=txt;play(JING);speak(txt)}
  else if(a=="annstop"){try{window.speechSynthesis.cancel()}catch(er){}}
  else if(a=="cadj"){var ch=so(ui.sid).chips,id=b.dataset.id;ch[id]=String((ch[id]===undefined||ch[id]===""?0:+ch[id])+ +b.dataset.d);await save()}
