@@ -61,7 +61,7 @@ var YK=["国士無双","国士無双十三面","四暗刻","四暗刻単騎","�
 var FTS=[["ym","役満の記録（入力画面）"],["hall","役満殿堂"],["show","精算の発表（音楽と読み上げ）"],["hl","精算のハイライト"],["titles","称号"],["graph","成績の推移グラフ"],["rel","対戦相性表"],["mvp","月間・年間MVP／ブービー"],["se","効果音・ファンファーレ"],["yk","焼き鳥のカウント"],["memo","メモ（入力・履歴・メモ一覧）"],["gsay","対局ごとの読み上げ"],["tb","とばしポイント"],["loc","席の場所の記録・成績"],["fee","トップ回数と場代（精算）"],["rules","追加ルール（タブ）"],["cb","チョンボの回数"],["pers","個人成績（ほか）"],["smx","席と人の相性表"]];
 function boot(){
 if(PASS&&localStorage.getItem("mjp")!==PASS){var pv0=prompt("合言葉を入力してください");if(pv0!==PASS){app.textContent="合言葉が違います。再読み込みしてください。";return}localStorage.setItem("mjp",pv0)}
-var DEF={players:[],games:[],sess:{},rules:[],settings:{start:25000,ret:30000,uma:[20,10,-10,-20],rate:0,chipRate:0,gr:1,round:"gosha",yomi:"",gsl:"normal",tb:10,ykp:10,ba:500,swap:2,seatNotes:["エアコンの下","","",""],ft:{ym:true,hall:true,show:true,hl:true,titles:true,graph:true,rel:true,mvp:true,se:true,yk:true,memo:true,gsay:true,tb:true,loc:true,fee:true,rules:true,cb:true,pers:true,smx:true}},meta:{lastBackup:null}};
+var DEF={players:[],games:[],sess:{},rules:[],settings:{start:25000,ret:30000,uma:[20,10,-10,-20],rate:0,chipRate:0,gr:1,round:"gosha",yomi:"",gsl:"normal",tb:10,ykp:10,ba:500,swap:2,pickn:2,seatNotes:["エアコンの下","","",""],ft:{ym:true,hall:true,show:true,hl:true,titles:true,graph:true,rel:true,mvp:true,se:true,yk:true,memo:true,gsay:true,tb:true,loc:true,fee:true,rules:true,cb:true,pers:true,smx:true}},meta:{lastBackup:null}};
 var cl=o=>JSON.parse(JSON.stringify(o));
 var VIEW=typeof location!="undefined"&&/[?&]view(=|&|$)/.test(location.search);
 var S=cl(DEF),ui={tab:"input",sub:"hall",ptype:"all",pval:"",seat:"",sk:"pt",sd:-1,edit:null,dr:null,undo:null,exp:null,sid:null,busy:false,annText:"",annSid:null,me:null,msearch:"",say:"",rf:null,pp:null,dtl:false};
@@ -166,9 +166,14 @@ function siHTML(){
  var k=S.settings.swap,sw=k>0?`（席替え後 ${(s.n-1)%k+1}/${k}戦目）`:"";
  return s.cont?`現在の会：<b>${sd5(s.sd)}〜</b> 第${s.n}戦${sw} <button class="btn s" data-a="flip">新しい会にする</button>`
   :`<b>新しい会</b>の1戦目${sw}${s.prev?' <button class="btn s" data-a="flip">前の会に続ける</button>':""}`}
+function pickIds(sid){var N=S.settings.pickn,gs=S.games.filter(g=>g.sid==sid).sort(cmpA);if(!(N>0)||gs.length<N)return[];var last=gs.slice(-N);
+ return last[last.length-1].ps.filter(x=>last.every(g=>g.ps.some(y=>y.p==x.p&&y.rank==4))).map(x=>x.p)}
+var pickTxt=ids=>ids.length?ids.map(id=>nm(id)+"さん").join("、")+"、連続ラスなので好きな席を選べます。":"";
 function swHTML(){
- var k=S.settings.swap;if(ui.edit||!(k>0))return"";var s=sessInfo();if(!s.cont||s.n<2||(s.n-1)%k!=0||ui.swapOk===s.n)return"";
- return`<div class="warn" style="font-size:17px"><b>席替えのタイミングです</b>（${k}戦ごと）。第${s.n}戦の前に、席を替えてください。<div><button class="btn" data-a="shuf2">席決め（前と違う席に）</button><button class="btn s" data-a="swok">席替え済み</button></div></div>`}
+ var k=S.settings.swap;if(ui.edit||!(k>0))return"";var s=sessInfo();if(!s.cont||s.n<2||(s.n-1)%k!=0)return"";
+ var pk=pickIds(s.sid),pt=pk.length?`<div style="margin-top:6px"><b>${esc(pickTxt(pk))}</b><div class="sub">席決めのあと、↑↓で好きな席に入れ替えてください。</div></div>`:"";
+ if(ui.swapOk===s.n)return pt?`<div class="warn">${pt}</div>`:"";
+ return`<div class="warn" style="font-size:17px"><b>席替えのタイミングです</b>（${k}戦ごと）。第${s.n}戦の前に、席を替えてください。${pt}<div><button class="btn" data-a="shuf2">席決め（前と違う席に）</button><button class="btn s" data-a="swok">席替え済み</button></div></div>`}
 function tdHTML(){
  if(ui.edit)return"";var s=sessInfo(),m={};
  if(s.cont)s.sg.forEach(g=>g.ps.forEach(x=>{var o=m[x.p]||(m[x.p]={n:0,t:0});o.n++;o.t+=tot(x)}));
@@ -209,7 +214,7 @@ function vInput(){
  if(S.players.length<4)return'<div class="card">先に「メンバー」タブで4人以上登録してください。</div>';
  var d=draft(),ft=S.settings.ft,opts='<option value="">選択</option>'+plist().map(p=>`<option value="${p.id}">${esc(p.name)}${p.reg?"":"（控え）"}</option>`).join("");
  var bt=(i,dv,dis)=>`<button class="b" data-a="adj" data-i="${i}" data-d="${dv}"${dis?" disabled":""}>${dv>0?"+":"−"}${Math.abs(dv)}</button>`;
- var h=ui.undo?`<div class="warn ok"><b>第${ui.undo.n}戦、終了。</b>次は第${ui.undo.n+1}戦です。${S.settings.swap>0&&ui.undo.n%S.settings.swap==0?`<b style="color:#b3261e">席替えです！（${S.settings.swap}戦ごと）</b>`:""}<div><button class="btn d" data-a="undo">今の対局を取り消す</button></div>${ui.say?`<div class="sub" style="margin-top:4px">読み上げ：${esc(ui.say)}</div>`:""}</div>`:"";
+ var h=ui.undo?`<div class="warn ok"><b>第${ui.undo.n}戦、終了。</b>次は第${ui.undo.n+1}戦です。${S.settings.swap>0&&ui.undo.n%S.settings.swap==0?`<b style="color:#b3261e">席替えです！（${S.settings.swap}戦ごと）</b>${pickIds(ui.undo.sid).length?`<div><b>${esc(pickTxt(pickIds(ui.undo.sid)))}</b></div>`:""}`:""}<div><button class="btn d" data-a="undo">今の対局を取り消す</button></div>${ui.say?`<div class="sub" style="margin-top:4px">読み上げ：${esc(ui.say)}</div>`:""}</div>`:"";
  h+=`<div class="card"><h3>${ui.edit?"対局を編集":"対局を入力"}</h3><div class="g"><label>日付<input type="date" data-f="date" value="${d.date}"></label><label>時刻<input type="time" data-f="time" value="${d.time||""}"></label></div>
  <div id="si" style="margin-top:8px">${siHTML()}</div><div id="sw">${swHTML()}</div>
  <p class="sub" style="margin:6px 0 0">席1〜4は卓の席の場所です。名前を選び、起家の席の「ここが東」を押すと、南・西・北が席の順に自動で入ります（席2が東なら 席3＝南、席4＝西、席1＝北）。素点は100点単位（250＝25,000点）で入力順は自由。3人入れると残り1人が自動計算されます。名前は前回の席のまま引き継ぎます。</p>
@@ -265,7 +270,7 @@ function gameSay(g){
  var st=S.settings,gs=S.games.filter(x=>x.sid==g.sid).sort(cmpA),n=gs.findIndex(x=>x.id==g.id)+1,prev=gs.slice(0,n-1),cur=gs.slice(0,n);
  var ps=g.ps.slice().sort((a,b)=>a.rank-b.rank),top=ps[0],last=ps[3],sp=v=>(v>=0?"プラス":"マイナス")+Math.abs(v)+"ポイント";
  var base=pick(["第"+n+"戦の結果です。","第"+n+"戦、終了です。"])+"トップは"+nm(top.p)+"さん、"+sp(tot(top))+"。ラスは"+nm(last.p)+"さんです。";
- var due=st.swap>0&&n%st.swap==0,sfx="次は第"+(n+1)+"戦です。"+(due?pick(["席替えです。","席替えの時間です。"]):"");
+ var due=st.swap>0&&n%st.swap==0,sfx="次は第"+(n+1)+"戦です。"+(due?pick(["席替えです。","席替えの時間です。"])+pickTxt(pickIds(g.sid)):"");
  if(st.gsl=="short")return base+sfx;
  var C=[],add=(pr,t)=>C.push({pr:pr,t:t});
  var cum=l=>{var m={};l.forEach(x=>x.ps.forEach(y=>{m[y.p]=(m[y.p]||0)+tot(y)}));return m};
@@ -450,7 +455,7 @@ function capHTML(){
 function vSet(){
  var s=S.settings,n=(k,l,v)=>`<label>${l}<input type="number" step="any" data-s="${k}" value="${v}"></label>`;
  return(ui.exp?`<div class="card"><h3>書き出しデータ</h3><p class="sub">この端末では保存できないため、下の文字を全選択してコピーし、メモなどに貼り付けて保存してください（PCのブラウザから書き出すのが確実です）。</p><textarea readonly rows="8" style="width:100%" onfocus="this.select()">${esc(ui.exp)}</textarea><button class="btn s" data-a="cx">閉じる</button></div>`:"")
- +`<div class="card"><h3>ルール設定</h3><div class="g">${n("start","持ち点",s.start)}${n("ret","返し点",s.ret)}${n("u1","ウマ 2位",s.uma[1])}${n("u2","ウマ 3位",s.uma[2])}${n("u3","ウマ 4位",s.uma[3])}${n("rate","1pt＝何G",s.rate)}${n("chipRate","チップ1枚＝何G",s.chipRate)}${n("tb","とばし（飛ばした人＋/飛んだ人−）pt",s.tb)}${n("ykp","焼き鳥（相手1人あたり）pt",s.ykp)}${n("ba","場代（トップ1回あたりG）",s.ba)}${n("swap","席替えの間隔（◯戦ごと。0で案内なし）",s.swap)}
+ +`<div class="card"><h3>ルール設定</h3><div class="g">${n("start","持ち点",s.start)}${n("ret","返し点",s.ret)}${n("u1","ウマ 2位",s.uma[1])}${n("u2","ウマ 3位",s.uma[2])}${n("u3","ウマ 4位",s.uma[3])}${n("rate","1pt＝何G",s.rate)}${n("chipRate","チップ1枚＝何G",s.chipRate)}${n("tb","とばし（飛ばした人＋/飛んだ人−）pt",s.tb)}${n("ykp","焼き鳥（相手1人あたり）pt",s.ykp)}${n("ba","場代（トップ1回あたりG）",s.ba)}${n("swap","席替えの間隔（◯戦ごと。0で案内なし）",s.swap)}${n("pickn","好きな席を選べる連続ラスの回数（0で案内なし）",s.pickn)}
  <label>G端数の丸め<select data-s="gr"><option value="1"${s.gr==1?" selected":""}>丸めない</option><option value="10"${s.gr==10?" selected":""}>10G単位</option><option value="100"${s.gr==100?" selected":""}>100G単位</option></select></label>
  <label>ポイント端数処理<select data-s="round"><option value="gosha"${s.round=="gosha"?" selected":""}>五捨六入</option><option value="shisha"${s.round=="shisha"?" selected":""}>四捨五入</option></select></label>
  <label>対局ごとの読み上げ<select data-s="gsl"><option value="normal"${s.gsl!="short"?" selected":""}>普通（話題つき）</option><option value="short"${s.gsl=="short"?" selected":""}>短い（結果のみ）</option></select></label></div>
@@ -492,7 +497,11 @@ app.addEventListener("input",e=>{var ed=e.target.dataset;if(VIEW&&ed.ms===undefi
 app.addEventListener("change",e=>{var t=e.target,d=t.dataset;if(VIEW&&d.g===undefined)return;
  if(d.sn!==undefined){save(true);return}
  if(d.tb!==undefined){draft().rows[+d.tb].tb=t.value===""?"":+t.value;sync();return}
- if(d.s){var k=d.s;if(k[0]=="u"&&k.length==2)S.settings.uma[+k[1]]=+t.value;else S.settings[k]=k=="round"||k=="gsl"?t.value:+t.value;save()}
+ if(d.s){var k=d.s,isU=k[0]=="u"&&k.length==2,nv=(k=="round"||k=="gsl")?t.value:+t.value,ov=isU?S.settings.uma[+k[1]]:S.settings[k];
+  if(nv===ov)return;
+  if(k!="gsl"){var SN={start:"持ち点",ret:"返し点",u1:"ウマ 2位",u2:"ウマ 3位",u3:"ウマ 4位",rate:"1pt＝何G",chipRate:"チップ1枚＝何G",tb:"とばしのポイント",ykp:"焼き鳥（相手1人あたり）のポイント",ba:"場代（トップ1回あたりG）",swap:"席替えの間隔",pickn:"好きな席を選べる連続ラスの回数",gr:"G端数の丸め",round:"ポイント端数処理"},RN={gosha:"五捨六入",shisha:"四捨五入"},sh=v=>RN[v]||v;
+   if(!confirm("ルール設定を変更します。\n\n"+(SN[k]||k)+"：\n"+sh(ov)+"  →  "+sh(nv)+"\n\n保存済みの対局のポイントは、自動では再計算されません。\n本当に変更しますか？")){render();return}}
+  if(isU)S.settings.uma[+k[1]]=nv;else S.settings[k]=nv;save()}
  if(d.ft){S.settings.ft[d.ft]=t.checked;save()}
  if(d.t2!==undefined){S.settings[d.t2]=t.value;save(true)}
  if(d.g){ui[d.g]=t.value;if(d.g=="ptype")ui.pval="";render()}
@@ -554,7 +563,7 @@ app.addEventListener("click",async e=>{var b=e.target.closest("[data-a]");if(!b|
   var due=S.settings.swap>0&&!ui.edit&&si.n%S.settings.swap==0;play(g.ym.length?FAN:due?JING:BLIP);ui.say="";if(!ui.edit&&S.settings.ft.gsay){ui.say=gameSay(g);speak(ui.say)}
   try{localStorage.removeItem("mjd")}catch(er){}
   if(ui.edit){ui.edit=null;ui.undo=null;ui.dr=null;ui.tab="hist"}
-  else{ui.undo={id:g.id,n:si.n};ui.swapOk=null;var ids=d2.rows.map(x=>x.p);ui.dr=null;newDr(ids,d2.date,true)}
+  else{ui.undo={id:g.id,n:si.n,sid:g.sid};ui.swapOk=null;var ids=d2.rows.map(x=>x.p);ui.dr=null;newDr(ids,d2.date,true)}
   window.scrollTo(0,0);await save();ui.busy=false}
  else if(a=="undo"){if(confirm("今保存した対局を取り消しますか？")){try{window.speechSynthesis.cancel()}catch(er){}ui.say="";S.games=S.games.filter(x=>x.id!=ui.undo.id);ui.undo=null;cleanSess();await save()}}
  else if(a=="cancel"){ui.edit=null;ui.dr=null;newDr();render()}
