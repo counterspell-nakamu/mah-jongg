@@ -64,7 +64,7 @@ if(PASS&&localStorage.getItem("mjp")!==PASS){var pv0=prompt("合言葉を入力�
 var DEF={players:[],games:[],sess:{},rules:[],settings:{start:25000,ret:30000,uma:[20,10,-10,-20],rate:0,chipRate:0,gr:1,round:"gosha",yomi:"",gsl:"normal",tb:10,ykp:10,ba:500,swap:2,pickn:2,seatNotes:["エアコンの下","","",""],ft:{ym:true,hall:true,show:true,hl:true,titles:true,graph:true,rel:true,mvp:true,se:true,yk:true,memo:true,gsay:true,tb:true,loc:true,fee:true,rules:true,cb:true,pers:true,smx:true}},meta:{lastBackup:null}};
 var cl=o=>JSON.parse(JSON.stringify(o));
 var VIEW=typeof location!="undefined"&&/[?&]view(=|&|$)/.test(location.search);
-var S=cl(DEF),ui={tab:"input",sub:"hall",ptype:"all",pval:"",seat:"",sk:"pt",sd:-1,edit:null,dr:null,undo:null,exp:null,sid:null,busy:false,annText:"",annSid:null,me:null,msearch:"",say:"",rf:null,pp:null,dtl:false};
+var S=cl(DEF),ui={tab:"input",sub:"hall",ptype:"all",pval:"",seat:"",sk:"pt",sd:-1,edit:null,dr:null,undo:null,exp:null,sid:null,busy:false,annText:"",annSid:null,me:null,msearch:"",say:"",rf:null,pp:null,dtl:false,sids:[],df:"",dt:""};
 if(VIEW)ui.tab="settle";
 var local=FB.apiKey.indexOf("YOUR")==0,ref=null,dirty=0;
 var oldIOS=(()=>{var m=/(iPad|iPhone).*OS (\d+)_/.exec(navigator.userAgent);return !!m&&+m[2]<13})();
@@ -122,11 +122,24 @@ function settle(s){
   o.tot=o.pt+o.tp+o.yp;o.fee=o.tc*(st.ba||0);o.pg=rg(o.tot*st.rate);o.cg=o.c==null?0:rg(o.c*st.chipRate);o.tg=o.pg+o.cg;return o});
  rows.sort((a,b)=>b.tg-a.tg||b.tot-a.tot);
  return{rows:rows,full:ent.length==ids.length,sum:sum}}
-function periodInfo(){var ss=sessions(),n=ui.ptype=="year"?4:7,o={},vals=[];
- if(ui.ptype!="all"){ss.forEach(s=>{o[s.sd.slice(0,n)]=1});vals=Object.keys(o).sort().reverse();if(vals.indexOf(ui.pval)<0)ui.pval=vals[0]||""}
- return{vals:vals,sel:ss.filter(s=>ui.ptype=="all"||s.sd.indexOf(ui.pval)==0)}}
-var perHTML=P=>`<label>期間<select data-g="ptype"><option value="all">全期間</option><option value="year"${ui.ptype=="year"?" selected":""}>年別</option><option value="month"${ui.ptype=="month"?" selected":""}>月別</option></select></label>
- <label>対象<select data-g="pval"${ui.ptype=="all"?" disabled":""}>${P.vals.map(v=>`<option${v==ui.pval?" selected":""}>${v}</option>`).join("")}</select></label>`;
+function periodInfo(){
+ var ss=sessions(),t=ui.ptype,vals=[],sel;
+ if(t=="year"||t=="month"){var n=t=="year"?4:7,o={};ss.forEach(s=>{o[s.sd.slice(0,n)]=1});vals=Object.keys(o).sort().reverse();if(vals.indexOf(ui.pval)<0)ui.pval=vals[0]||"";sel=ss.filter(s=>s.sd.indexOf(ui.pval)==0)}
+ else if(t=="session"){if(!ss.some(s=>s.sid==ui.pval))ui.pval=ss[0]?ss[0].sid:"";sel=ss.filter(s=>s.sid==ui.pval)}
+ else if(t=="multi")sel=ss.filter(s=>ui.sids.indexOf(s.sid)>=0);
+ else if(t=="range"){if(!ui.df&&!ui.dt&&ss.length){ui.df=ss[ss.length-1].sd;ui.dt=ss[0].ed}sel=ss.filter(s=>(!ui.df||s.sd>=ui.df)&&(!ui.dt||s.sd<=ui.dt))}
+ else sel=ss;
+ return{vals:vals,sel:sel,ss:ss}}
+function perLabel(){var t=ui.ptype;return t=="all"?"トータル":(t=="month"||t=="year")?ui.pval:t=="session"?"この会":t=="multi"?"選んだ会":(ui.df||"")+"〜"+(ui.dt||"")}
+var perHTML=P=>{var t=ui.ptype,op=(v,l)=>`<option value="${v}"${t==v?" selected":""}>${l}</option>`;
+ var h=`<label>期間<select data-g="ptype">${op("all","全期間")}${op("year","年別")}${op("month","月別")}${op("session","会ごと（1つ）")}${op("multi","会を複数選ぶ")}${op("range","日付指定")}</select></label>`;
+ if(t=="year"||t=="month")h+=`<label>対象<select data-g="pval">${P.vals.map(v=>`<option${v==ui.pval?" selected":""}>${v}</option>`).join("")}</select></label>`;
+ else if(t=="session")h+=`<label>会<select data-g="pval">${P.ss.map(s=>`<option value="${s.sid}"${s.sid==ui.pval?" selected":""}>${lbl(s)}（${s.gs.length}戦）</option>`).join("")}</select></label>`;
+ else if(t=="range")h+=`<label>開始日<input type="date" data-g="df" value="${ui.df}"></label><label>終了日<input type="date" data-g="dt" value="${ui.dt}"></label>`;
+ else if(t=="multi")h+=`<label>対象<select disabled><option>${ui.sids.length}件を選択中</option></select></label>`;
+ else h+='<label>対象<select disabled><option>全て</option></select></label>';
+ return h};
+var multiHTML=P=>`<div style="margin-top:8px"><div class="sub">集計に含める会にチェックを付けてください（${ui.sids.length}件選択中）</div><button class="btn s" data-a="msall">全て選ぶ</button><button class="btn s" data-a="msnone">全て外す</button>${P.ss.map(s=>`<label class="ft"><input type="checkbox" data-sc="${s.sid}"${ui.sids.indexOf(s.sid)>=0?" checked":""}>${lbl(s)}（${s.gs.length}戦）</label>`).join("")}</div>`;
 function pgames(P){var gs=[];P.sel.forEach(s=>s.gs.forEach(g=>gs.push(g)));return gs.sort(cmpA)}
 
 /* ---- 計算 ---- */
@@ -348,14 +361,18 @@ function vStat(){
  var cols=[["name","名前"],["n","半荘"],["pt","合計pt"],["tc","トップ回数"],["chip","チップ"]].concat(gd?[["tg","総合G"]]:[],[["avg","平均順位"],["top","トップ率"],["last","ラス率"]],ft.yk?[["yk","焼き鳥"],["ykr","焼き鳥率"]]:[],ft.tb?[["tf","飛ばし"],["tt","飛ばされ"]]:[],ft.cb?[["cb","チョンボ"]]:[]);
  var mark=k=>ui.sk==k?(ui.sd>0?" ▲":" ▼"):"";
  var mv="";
- if(ft.mvp&&ui.ptype!="all"&&!sf&&sr.length>=2){var sh=r=>gd?fg(r.tg):f(r.pt)+" pt";
+ if(ft.mvp&&(ui.ptype=="month"||ui.ptype=="year")&&!sf&&sr.length>=2){var sh=r=>gd?fg(r.tg):f(r.pt)+" pt";
   mv=`<div class="card"><h3>${ui.ptype=="month"?"月間":"年間"}の表彰（${ui.pval}）</h3><div class="pl"><span>MVP</span><b>${esc(sr[0].name)}　${sh(sr[0])}</b></div>`+(sr.length>=3?`<div class="pl"><span>ブービー賞</span><b>${esc(sr[sr.length-2].name)}　${sh(sr[sr.length-2])}</b></div>`:"")+"</div>"}
  var lc=ft.loc?`<div class="card"><h3>席の場所別成績（全員合計）</h3>${lm.some(z=>z.n)?`<div class="tw"><table><tr><th>席</th><th>回数</th><th>平均順位</th><th>トップ率</th><th>合計pt</th><th>平均pt</th></tr>${lm.map((z,i)=>`<tr><td>${esc(seatLbl(i))}</td><td>${z.n}</td><td>${z.n?(z.rk/z.n).toFixed(2):"-"}</td><td>${z.n?pc(z.t/z.n):"-"}</td><td>${z.n?f(z.v):"-"}</td><td>${z.n?f(z.v/z.n):"-"}</td></tr>`).join("")}</table></div>`:'<p class="sub">席の場所は、新しく保存した対局から記録されます。</p>'}</div>`:"";
- var ag=[];P.sel.forEach(s=>s.gs.forEach(g=>ag.push(g)));var smx=ft.smx?`<div class="card"><h3>席と人の相性（${ui.ptype=="all"?"トータル":ui.pval}）</h3>${seatMx(ag)}</div>`:"";
+ var ag=[];P.sel.forEach(s=>s.gs.forEach(g=>ag.push(g)));
+ var cmpT="";if(ft.loc&&P.sel.length){var wins=[0,0,0,0],any=false,crows=P.sel.slice().reverse().map(s=>{var a=[0,1,2,3].map(()=>({n:0,v:0}));s.gs.forEach(g=>g.ps.forEach(x=>{if(x.loc){a[x.loc-1].n++;a[x.loc-1].v+=tot(x)}}));
+   var has=a.filter(z=>z.n).length,b=-1;if(has)any=true;if(has>1)a.forEach((z,i)=>{if(z.n&&(b<0||z.v>a[b].v))b=i});if(b>=0)wins[b]++;
+   return`<tr><td>${lbl(s)}<span class="sub">（${s.gs.length}戦）</span></td>${a.map((z,i)=>z.n?`<td class="${i==b?"hl":""}">${f(z.v)}</td>`:"<td>－</td>").join("")}</tr>`});
+  cmpT=any?`<div class="card"><h3>会ごとの席の比較</h3><div class="tw"><table><tr><th>会</th>${[0,1,2,3].map(i=>`<th>${esc(seatLbl(i))}</th>`).join("")}</tr>${crows.join("")}</table></div><p class="sub">各セルは、その会での席ごとの合計pt。色付きは、その会でいちばん成績が良かった席です。</p><div class="pl"><span>いちばん良かった回数</span><b>${wins.map((w,i)=>"席"+(i+1)+" "+w+"回").join("　")}</b></div></div>`:`<div class="card"><h3>会ごとの席の比較</h3><p class="sub">席の場所のある会が、まだありません（新しく保存した対局から記録されます）。</p></div>`}var smx=ft.smx?`<div class="card"><h3>席と人の相性（${perLabel()}）</h3>${seatMx(ag)}</div>`:"";
  return`<div class="card"><div class="g g3">${perHTML(P)}<label>風<select data-g="seat"><option value="">全て</option>${WN.map((w,i)=>`<option value="${i}"${ui.seat===String(i)?" selected":""}>${w}家</option>`).join("")}</select></label></div>
- <p class="sub">列の見出しをタップで並べ替え（${ng}半荘${sf?"・"+WN[+ui.seat]+"家のときの成績。チップ・Gは非表示":""}／会の開始日で期間を振り分け。合計ptは、順位pt＋とばし＋焼き鳥）</p>
+ ${ui.ptype=="multi"?multiHTML(P):""}<p class="sub">列の見出しをタップで並べ替え（${ng}半荘${sf?"・"+WN[+ui.seat]+"家のときの成績。チップ・Gは非表示":""}／会の開始日で期間を振り分け。合計ptは、順位pt＋とばし＋焼き鳥）</p>
  <div class="tw"><table><tr>${cols.map(c=>`<th data-a="sort" data-k="${c[0]}">${c[1]}${mark(c[0])}</th>`).join("")}</tr>
- ${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${f(r.pt)}</td><td>${r.tc}</td><td>${sf?"－":f(r.chip)}</td>${gd?`<td><b>${sf?"－":fg(r.tg)}</b></td>`:""}<td>${r.avg.toFixed(2)}</td><td>${pc(r.top)}</td><td>${pc(r.last)}</td>${ft.yk?`<td>${r.yk}</td><td>${pc(r.ykr)}</td>`:""}${ft.tb?`<td>${r.tf}</td><td>${r.tt}</td>`:""}${ft.cb?`<td>${r.cb}</td>`:""}</tr>`).join("")||'<tr><td colspan="12">この期間の記録はありません</td></tr>'}</table></div></div>${mv}${lc}${smx}
+ ${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${f(r.pt)}</td><td>${r.tc}</td><td>${sf?"－":f(r.chip)}</td>${gd?`<td><b>${sf?"－":fg(r.tg)}</b></td>`:""}<td>${r.avg.toFixed(2)}</td><td>${pc(r.top)}</td><td>${pc(r.last)}</td>${ft.yk?`<td>${r.yk}</td><td>${pc(r.ykr)}</td>`:""}${ft.tb?`<td>${r.tf}</td><td>${r.tt}</td>`:""}${ft.cb?`<td>${r.cb}</td>`:""}</tr>`).join("")||'<tr><td colspan="12">この期間の記録はありません</td></tr>'}</table></div></div>${mv}${lc}${cmpT}${smx}
  <div class="card"><h3>風別成績（全員合計）</h3><div class="tw"><table><tr><th>風</th><th>回数</th><th>平均順位</th><th>トップ率</th><th>ラス率</th><th>平均pt</th></tr>
  ${sm.map((z,i)=>`<tr><td>${WN[i]}家</td><td>${z.n}</td><td>${z.n?(z.rk/z.n).toFixed(2):"-"}</td><td>${z.n?pc(z.t/z.n):"-"}</td><td>${z.n?pc(z.l/z.n):"-"}</td><td>${z.n?f(z.v/z.n):"-"}</td></tr>`).join("")}</table></div></div>`}
 
@@ -432,7 +449,7 @@ function vMore(){
  if(!subs.length)return'<div class="card">機能がすべてオフです。設定タブでオンにできます。</div>';
  if(!subs.some(x=>x[0]==ui.sub))ui.sub=subs[0][0];
  var P=periodInfo(),gs=pgames(P);
- return`<div class="card"><div style="display:flex;margin-bottom:8px">${subs.map(x=>`<button class="btn${ui.sub==x[0]?"":" s"}" data-a="sub" data-k="${x[0]}">${x[1]}</button>`).join("")}</div><div class="g">${perHTML(P)}</div></div>
+ return`<div class="card"><div style="display:flex;margin-bottom:8px">${subs.map(x=>`<button class="btn${ui.sub==x[0]?"":" s"}" data-a="sub" data-k="${x[0]}">${x[1]}</button>`).join("")}</div><div class="g">${perHTML(P)}</div>${ui.ptype=="multi"?multiHTML(P):""}</div>
  <div class="card">${({hall:hallHTML,titles:titlesHTML,graph:graphHTML,rel:relHTML,memo:memoHTML,pers:g=>persHTML(g,P)})[ui.sub](gs)}</div>`}
 
 function vRules(){
@@ -494,7 +511,7 @@ app.addEventListener("input",e=>{var ed=e.target.dataset;if(VIEW&&ed.ms===undefi
  if(k=="date"||k=="time"||k=="memo")d[k]=v;
  else{var r=d.rows[+k[1]];if(k[0]=="p")r.p=v;else{r.s=v;r.au=false;bal()}}
  sync()});
-app.addEventListener("change",e=>{var t=e.target,d=t.dataset;if(VIEW&&d.g===undefined)return;
+app.addEventListener("change",e=>{var t=e.target,d=t.dataset;if(VIEW&&d.g===undefined&&d.sc===undefined)return;
  if(d.sn!==undefined){save(true);return}
  if(d.tb!==undefined){draft().rows[+d.tb].tb=t.value===""?"":+t.value;sync();return}
  if(d.s){var k=d.s,isU=k[0]=="u"&&k.length==2,nv=(k=="round"||k=="gsl")?t.value:+t.value,ov=isU?S.settings.uma[+k[1]]:S.settings[k];
@@ -504,12 +521,13 @@ app.addEventListener("change",e=>{var t=e.target,d=t.dataset;if(VIEW&&d.g===unde
   if(isU)S.settings.uma[+k[1]]=nv;else S.settings[k]=nv;save()}
  if(d.ft){S.settings.ft[d.ft]=t.checked;save()}
  if(d.t2!==undefined){S.settings[d.t2]=t.value;save(true)}
+ if(d.sc!==undefined){var ix0=ui.sids.indexOf(d.sc);if(t.checked){if(ix0<0)ui.sids.push(d.sc)}else if(ix0>=0)ui.sids.splice(ix0,1);render();return}
  if(d.g){ui[d.g]=t.value;if(d.g=="ptype")ui.pval="";render()}
  if(d.y){var pr=d.y.split(":"),y=draft().ym[+pr[0]],fk=pr[1];
   if(fk=="w")y.w=+t.value;else if(fk=="f")y.f=t.value===""?"":+t.value;else{y[fk]=t.value;if(fk=="t"&&t.value=="ツモ")y.f=""}render()}
  if(d.c!==undefined){var ch=so(ui.sid).chips;if(t.value==="")delete ch[d.c];else ch[d.c]=t.value;save()}
  if(d.imp&&t.files[0])doImport(t.files[0])});
-app.addEventListener("click",async e=>{var b=e.target.closest("[data-a]");if(!b||b.disabled)return;var a=b.dataset.a,k=b.dataset.k,i=+b.dataset.i;if(VIEW&&["tab","sub","sort","tosettle","ann","annstop","dtl"].indexOf(a)<0)return;
+app.addEventListener("click",async e=>{var b=e.target.closest("[data-a]");if(!b||b.disabled)return;var a=b.dataset.a,k=b.dataset.k,i=+b.dataset.i;if(VIEW&&["tab","sub","sort","tosettle","ann","annstop","dtl","msall","msnone"].indexOf(a)<0)return;
  if(a=="tab"){ui.tab=k;ui.undo=null;render()}
  else if(a=="sub"){ui.sub=k;render()}
  else if(a=="adj"){var r=draft().rows[i];if(r.au)return;var base=r.s===""?S.settings.start/100:+r.s;r.s=String(base+ +b.dataset.d);bal();sync()}
@@ -579,6 +597,8 @@ app.addEventListener("click",async e=>{var b=e.target.closest("[data-a]");if(!b|
    Object.keys(cc).forEach(id=>{pc2[id]=String((+pc2[id]||0)+ +cc[id])});S.games.forEach(x=>{if(x.sid==g4.sid)x.sid=pid});cleanSess();await save()}}
  else if(a=="tosettle"){ui.sid=k;ui.tab="settle";render()}
  else if(a=="dtl"){ui.dtl=!ui.dtl;render()}
+ else if(a=="msall"){ui.sids=periodInfo().ss.map(s=>s.sid);render()}
+ else if(a=="msnone"){ui.sids=[];render()}
  else if(a=="ann"){var s0=sessions().find(x=>x.sid==k);if(!s0)return;var txt=announce(s0);ui.annSid=k;ui.annText=txt;var el=document.getElementById("annT");if(el)el.textContent=txt;play(JING);speak(txt)}
  else if(a=="annstop"){try{window.speechSynthesis.cancel()}catch(er){}}
  else if(a=="cadj"){var ch=so(ui.sid).chips,id=b.dataset.id;ch[id]=String((ch[id]===undefined||ch[id]===""?0:+ch[id])+ +b.dataset.d);await save()}
