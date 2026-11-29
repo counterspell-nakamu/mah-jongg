@@ -383,19 +383,48 @@ function hallHTML(gs){
  var ids=Object.keys(C).sort((a,b)=>C[b]-C[a]);
  return`<h3>回数ランキング</h3>${ids.map(id=>`<div class="pl"><span>${esc(nm(id))}</span><b>${C[id]}回</b></div>`).join("")}<h3 style="margin-top:14px">役満の記録</h3><div class="tw"><table><tr><th>日付</th><th>和了者</th><th>役</th><th>形</th><th>放銃</th></tr>
  ${L.reverse().map(z=>`<tr><td>${z.g.date}</td><td>${esc(nm(z.y.w))}</td><td>${esc(z.y.k)}</td><td>${z.y.t}</td><td>${z.y.f?esc(nm(z.y.f)):"－"}</td></tr>`).join("")}</table></div>`}
-function titlesHTML(gs){
- var M={};
- gs.forEach(g=>g.ps.forEach(x=>{var o=M[x.p]||(M[x.p]={n:0,rk:0,mt:0,ma:0,ct:0,ca:0,bs:-1e9,bd:"",bp:-1e9,wp:1e9,ym:0,yk:0,cb:0});o.n++;o.rk+=x.rank;if(x.yk)o.yk++;o.cb+=x.cb||0;
+function titlesHTML(gs,P){
+ var M={},ft=S.settings.ft,st=S.settings;
+ gs.forEach(g=>g.ps.forEach(x=>{var o=M[x.p]||(M[x.p]={n:0,rk:0,d:[0,0,0,0],mt:0,ma:0,ct:0,ca:0,bs:-1e9,bd:"",bp:-1e9,wp:1e9,ym:0,yk:0,cb:0,tf:0,tt:0,tsk:0});o.n++;o.rk+=x.rank;o.d[x.rank-1]++;if(x.yk)o.yk++;o.cb+=x.cb||0;
   if(x.rank==1){o.ct++;if(o.ct>o.mt)o.mt=o.ct}else o.ct=0;
   if(x.rank<4){o.ca++;if(o.ca>o.ma)o.ma=o.ca}else o.ca=0;
   if(x.s>o.bs){o.bs=x.s;o.bd=g.date}var tx=tot(x);if(tx>o.bp)o.bp=tx;if(tx<o.wp)o.wp=tx}));
- gs.forEach(g=>(g.ym||[]).forEach(y=>{if(M[y.w])M[y.w].ym++}));
+ gs.forEach(g=>{(g.ym||[]).forEach(y=>{if(M[y.w])M[y.w].ym++});(g.tb||[]).forEach(z=>{if(M[z.f])M[z.f].tf++;if(M[z.t])M[z.t].tt++})});
  var ids=Object.keys(M);if(!ids.length)return'<p class="sub">この期間の記録がありません。</p>';
+ P.sel.forEach(s=>{var a=[0,1,2,3].map(()=>({n:0,v:0}));s.gs.forEach(g=>g.ps.forEach(x=>{if(x.loc){a[x.loc-1].n++;a[x.loc-1].v+=tot(x)}}));
+  var has=a.filter(z=>z.n).length,b=-1;if(has>1)a.forEach((z,i)=>{if(z.n&&(b<0||z.v>a[b].v))b=i});
+  if(b>=0)s.gs.forEach(g=>g.ps.forEach(x=>{if(x.loc==b+1&&M[x.p])M[x.p].tsk++}))});
+ var cs={},cbg=null,cls=null,chipK=null;
+ P.sel.forEach(s=>settle(s).rows.forEach(r=>{if(r.c==null)return;cs[r.id]=(cs[r.id]||0)+r.c;if(!cbg||r.c>cbg.v)cbg={id:r.id,v:r.c,d:s.sd};if(!cls||r.c<cls.v)cls={id:r.id,v:r.c,d:s.sd}}));
+ Object.keys(cs).forEach(id=>{if(!chipK||cs[id]>chipK.v)chipK={id:id,v:cs[id]}});if(chipK&&!(chipK.v>0))chipK=null;
  var best=(key,ok,dir)=>{var b=null;ids.forEach(id=>{var o=M[id];if(!ok(o))return;var v=key(o);if(!b||(dir>0?v>b.v:v<b.v))b={id:id,v:v}});return b};
- var T=[["連勝王",best(o=>o.mt,o=>o.mt>=2,1),b=>b.v+"連続トップ"],["ラス回避王",best(o=>o.ma,o=>o.ma>=5,1),b=>b.v+"戦連続でラスなし"],
-  ["最高得点",best(o=>o.bs,o=>o.n>0,1),b=>b.v+"点（"+M[b.id].bd+"）"],["大勝ち（1戦）",best(o=>o.bp,o=>o.n>0,1),b=>"+"+b.v+" pt"],["大沈み（1戦）",best(o=>o.wp,o=>o.n>0,-1),b=>b.v+" pt"],
-  ["役満王",best(o=>o.ym,o=>o.ym>0,1),b=>b.v+"回"],["安定王",best(o=>o.rk/o.n,o=>o.n>=5,-1),b=>"平均"+b.v.toFixed(2)+"位"],["皆勤賞",best(o=>o.n,o=>o.n>0,1),b=>b.v+"戦"]].concat(S.settings.ft.yk?[["焼き鳥王",best(o=>o.yk,o=>o.yk>0,1),b=>b.v+"回"]]:[]).concat(S.settings.ft.cb?[["チョンボ王",best(o=>o.cb,o=>o.cb>0,1),b=>b.v+"回"]]:[]);
- return'<div class="g">'+T.filter(t=>t[1]).map(t=>`<div class="tt"><div class="sub">${t[0]}</div><b>${esc(nm(t[1].id))}</b><div>${t[2](t[1])}</div></div>`).join("")+'</div><p class="sub" style="margin-top:8px">連勝王は2連続以上、ラス回避王は5戦以上、安定王は5戦以上の人が対象です。</p>'}
+ var wild=o=>(o.d[0]+o.d[3]-o.d[1]-o.d[2])/o.n;
+ var G=[["成績",[
+   ["トップ王",best(o=>o.d[0],o=>o.d[0]>0,1),b=>b.v+"回"],
+   ["ラス王",best(o=>o.d[3],o=>o.d[3]>0,1),b=>b.v+"回"],
+   ["連勝王",best(o=>o.mt,o=>o.mt>=2,1),b=>b.v+"連続トップ"],
+   ["ラス回避王",best(o=>o.ma,o=>o.ma>=5,1),b=>b.v+"戦連続でラスなし"],
+   ["安定王",best(o=>o.rk/o.n,o=>o.n>=5,-1),b=>"平均"+b.v.toFixed(2)+"位"],
+   ["波乱万丈王",best(wild,o=>o.n>=5&&o.d[0]+o.d[3]>o.d[1]+o.d[2],1),b=>{var o=M[b.id];return"1位・4位が"+(o.d[0]+o.d[3])+"回／"+o.n+"戦（1位"+o.d[0]+"・2位"+o.d[1]+"・3位"+o.d[2]+"・4位"+o.d[3]+"）"}]]],
+  ["得点",[
+   ["最高得点",best(o=>o.bs,o=>o.n>0,1),b=>b.v+"点（"+M[b.id].bd+"）"],
+   ["大勝ち（1戦）",best(o=>o.bp,o=>o.n>0,1),b=>sg(b.v)+" pt"],
+   ["大沈み（1戦）",best(o=>o.wp,o=>o.n>0,-1),b=>b.v+" pt"]]],
+  ["記録",[
+   ["役満王",best(o=>o.ym,o=>o.ym>0,1),b=>b.v+"回"],
+   ["皆勤賞",best(o=>o.n,o=>o.n>0,1),b=>b.v+"戦"]].concat(
+   ft.yk?[["焼き鳥王",best(o=>o.yk,o=>o.yk>0,1),b=>b.v+"回"]]:[],
+   ft.cb?[["チョンボ王",best(o=>o.cb,o=>o.cb>0,1),b=>b.v+"回"]]:[],
+   ft.tb?[["飛ばし王",best(o=>o.tf,o=>o.tf>0,1),b=>b.v+"回"],["飛ばされ王",best(o=>o.tt,o=>o.tt>0,1),b=>b.v+"回"]]:[],
+   ft.loc?[["ツキ席王",best(o=>o.tsk,o=>o.tsk>0,1),b=>b.v+"戦（その会でいちばん良かった席に座った回数）"]]:[])],
+  ["チップ・場代",[
+   ["チップ王",chipK,b=>b.v+"枚（合計）"],
+   ["チップ大勝ち（1会）",cbg&&cbg.v>0?cbg:null,b=>"+"+b.v+"枚（"+b.d+"の会）"],
+   ["チップ大負け（1会）",cls&&cls.v<0?cls:null,b=>b.v+"枚（"+b.d+"の会）"]].concat(
+   ft.fee&&st.ba>0?[["場代王",best(o=>o.d[0],o=>o.d[0]>0,1),b=>gp(b.v*st.ba)+"（トップ"+b.v+"回）"]]:[])]];
+ var h="";G.forEach(gr=>{var it=gr[1].filter(t=>t[1]);if(!it.length)return;
+  h+=`<div class="sub" style="margin:12px 0 4px">${gr[0]}</div><div class="g">`+it.map(t=>`<div class="tt"><div class="sub">${t[0]}</div><b>${esc(nm(t[1].id))}</b><div>${t[2](t[1])}</div></div>`).join("")+"</div>"});
+ return(h||'<p class="sub">この期間に、条件を満たす称号がまだありません。</p>')+'<p class="sub" style="margin-top:10px">連勝王は2連続以上、ラス回避王・安定王・波乱万丈王は5戦以上の人が対象です。波乱万丈王は、1位と4位の合計が、2位と3位の合計より多い人のうち、その割合がいちばん高い人です。チップの称号は、会の終わりに入力したチップ枚数で決まります。同じ記録の人が複数いるときは、先に記録のある人を表示します。</p>'}
 function graphHTML(gs){
  if(gs.length<2)return'<p class="sub">2戦以上の記録があると表示されます。</p>';
  var ids=[],cum={},sr={},N=gs.length;
@@ -450,7 +479,7 @@ function vMore(){
  if(!subs.some(x=>x[0]==ui.sub))ui.sub=subs[0][0];
  var P=periodInfo(),gs=pgames(P);
  return`<div class="card"><div style="display:flex;margin-bottom:8px">${subs.map(x=>`<button class="btn${ui.sub==x[0]?"":" s"}" data-a="sub" data-k="${x[0]}">${x[1]}</button>`).join("")}</div><div class="g">${perHTML(P)}</div>${ui.ptype=="multi"?multiHTML(P):""}</div>
- <div class="card">${({hall:hallHTML,titles:titlesHTML,graph:graphHTML,rel:relHTML,memo:memoHTML,pers:g=>persHTML(g,P)})[ui.sub](gs)}</div>`}
+ <div class="card">${({hall:hallHTML,titles:g=>titlesHTML(g,P),graph:graphHTML,rel:relHTML,memo:memoHTML,pers:g=>persHTML(g,P)})[ui.sub](gs)}</div>`}
 
 function vRules(){
  var R=(S.rules||[]).slice(),h="",cmp=(a,b)=>b.date.localeCompare(a.date)||(b.id>a.id?1:-1);
